@@ -31,6 +31,8 @@
 - Don't add unit tests for local presentational changes, like renaming a label in a specific form, or reordering table columns.
 - Class properties and methods are grouped by visibility — public, then protected, then private — and alphabetical within each group.
   - Exception: a constructor-like lifecycle method (`__construct`, Livewire's `mount`, etc.) goes first in its visibility group, before the alphabetical run — it's where the object is set up, and readers expect to find it first.
+  - Named arguments at a call site go in the same alphabetical order as the parameters they fill.
+  - Livewire `#[Computed]` methods read as properties but are declared as methods, so they sit **after** the ordinary methods in their visibility group, alphabetical among themselves.
   - Applies to new code only. Don't reorder existing members to match unless the file is already in scope for the change at hand.
 
 ## Laravel
@@ -61,9 +63,9 @@
 - A project's own instructions overrides anything here. These are defaults for when a project says nothing.
 - Write a failing test before writing the fix/feature code (TDD).
   - If there's no existing test suite/location to put a test, or the change isn't easily testable, stop and discuss before proceeding rather than skipping the test or guessing where it belongs.
-- Never perform git commits without asking. Still never push or open a PR without asking.
+- Commit, push and open PRs as the work lands — no need to ask each time. That makes the two rules below the only thing keeping history reviewable, so hold to them.
   - Keep the commits reviewable — separate logical changes into separate commits, and don't fold an unrelated fix into a feature commit.
-  - Ask about committing as each logical unit of work lands, not once several have piled up. Once a later change moves or renames an earlier one's files, git only ever sees the final paths and the earlier work can no longer be staged on its own.
+  - Commit each logical unit as it lands, not once several have piled up. Once a later change moves or renames an earlier one's files, git only ever sees the final paths and the earlier work can no longer be staged on its own.
 - Don't re-run tests, linters or static analysis when the only edits were docs, comments or docblocks — they can't fail on prose. Run them when behaviour, signatures, imports or config could have changed, and fold any docblock tweaks into the run the code change already needs.
 - When adding or editing a Cursor project rule under `.cursor/rules/`, sync the substance into `~/.config/ai/instructions.md` in the same turn (Claude/Codex symlink there). Never create that file if missing — stop and ask.
 
@@ -72,8 +74,12 @@
 - If a change stands on its own, give it its own PR — don't fold it into a larger one just because it was discovered along the way.
 - When splitting would mean untangling shared hunks, or you're unsure where the seam is, ask rather than guessing.
 
+## Commit messages
+- **Subject line only. No body.** Reasoning goes in the PR description, where review can see it. If a commit seems to need explaining, it is probably two commits.
+- Short — well under 72 characters. Say what changed, not how.
+
 ## PR descriptions
-- Don't hard-wrap commit messages, PR descriptions, or issue bodies. Write each paragraph as one long line and let the client wrap it — manual line breaks render as ragged mid-sentence breaks on GitHub. Blank lines between paragraphs are fine.
+- Don't hard-wrap PR descriptions or issue bodies. Write each paragraph as one long line and let the client wrap it — manual line breaks render as ragged mid-sentence breaks on GitHub. Blank lines between paragraphs are fine.
 - Never add a "Generated with Claude Code" (or similar) footer to any commit or PR message.
 - Never add yourself (Claude) as a co-author on any commit or PR.
 - Never set an agent (Claude, Cursor, or any other) as the git commit author or committer — every commit is Erin's / edalzell's, even when an agent makes it.
@@ -96,6 +102,6 @@
 ## Prime (transformstudios/prime repo)
 - Dev repo lives at `/Users/erin/Development/prime`. Work on ordinary branches there (fetch/`main` current first).
 - Symlink that checkout into the consuming project (e.g. `vendor/transformstudios/prime`) when the change needs live review in a real site.
-- For agent workflow details (workspace sandbox gate, Livewire map, draft PR steps), read and follow the `prime-dev` skill (`~/.dotfiles/ai/skills/prime-dev`, linked into `~/.agents/skills` and `~/.claude/skills`).
+- For agent workflow details (workspace sandbox gate, Livewire map, draft PR steps), read and follow the `prime-dev` skill (`~/.dotfiles/ai/agents/skills/prime-dev`, linked into `~/.agents` and `~/.claude/skills`).
 - If the Cursor workspace is **not** the Prime repo: tell yourself up front "Prime is outside the workspace — use Shell with all for every write"; don't background write-capable subagents until that permission card is approved.
 - When the fix is ready for review: push the branch and open a **draft PR** (always draft) with a concise summary — what the issue was and what changed (see the general "PR descriptions" guidance above). Reference the driving issue with `References #123`, not `Closes` — the issue usually lives in the consuming site's repo, not Prime's, so merging the PR shouldn't auto-close it.
