@@ -74,4 +74,4 @@ Skipped (not FE/CP for this bump): #… (reason).
 
 - Do not run the click tests yourself unless asked — produce the list.
 - Do not invent CP/FE items that aren't grounded in the changelog or a Release issue.
-- Canonical skills live under `~/.dotfiles/ai/skills/` (linked into `~/.claude/skills` and `~/.agents/skills`).
+- Canonical skills live under `~/.dotfiles/agents/skills/` (linked into `~/.claude/skills` and `~/.agents`).

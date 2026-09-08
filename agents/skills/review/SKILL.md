@@ -24,7 +24,7 @@ If the message already names one (e.g. "site review", "review the PR", a PR numb
 
 After they choose (or intent is clear):
 
-1. **Site** → read and follow `~/.dotfiles/ai/skills/site-review/SKILL.md` (also `~/.agents/skills/site-review` / `~/.claude/skills/site-review`).
-2. **Code** → read and follow `~/.dotfiles/ai/skills/code-review/SKILL.md` (also `~/.agents/skills/code-review` / `~/.claude/skills/code-review`).
+1. **Site** → read and follow `~/.dotfiles/agents/skills/site-review/SKILL.md` (also `~/.agents/skills/site-review` / `~/.claude/skills/site-review`).
+2. **Code** → read and follow `~/.dotfiles/agents/skills/code-review/SKILL.md` (also `~/.agents/skills/code-review` / `~/.claude/skills/code-review`).
 
 Pass through any PR number, issue URL, package name, or branch names from the original message.

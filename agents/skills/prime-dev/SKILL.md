@@ -13,7 +13,7 @@ Package source: `/Users/erin/Development/prime`
 Remote: `origin` → `transformstudios/prime`  
 Sites path-repo it (e.g. `@dev` in composer); **never edit `vendor/transformstudios/prime`**.
 
-Follow `/Users/erin/.dotfiles/ai/instructions.md` (Prime + TransformStudios package sections).
+Follow `/Users/erin/.dotfiles/agents/instructions.md` (Prime + TransformStudios package sections).
 
 ## Workspace gate (do this first)
 
