@@ -24,6 +24,8 @@
 - Avoid adding docblocks unless specifically asked.
 - Don't add comments unless the code itself isn't clear without them.
 - Single line methods are useful if they make a fluent chain more readable.
+- Assign inside the guard, not on the line above: `if (is_null($id = $model->foo))`, not `$id = $model->foo;` then `if ($id === null)`. Applies to any assign-then-test pair.
+
 - Variables and properties are camelCase. Two exceptions:
   - Eloquent model properties/attributes are snake_case, matching their DB columns.
   - Where a framework or library genuinely can't work with camelCase, use whatever it requires. "Surrounding code already uses snake_case" is not a reason — only an actual technical constraint is.
