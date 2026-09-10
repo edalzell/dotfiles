@@ -24,6 +24,7 @@
 - Avoid adding docblocks unless specifically asked.
 - Don't add comments unless the code itself isn't clear without them.
 - Single line methods are useful if they make a fluent chain more readable.
+- If any argument of a call spans lines, put every argument on its own line — `Log::warning(\n    'message',\n    [...],\n);`, never `Log::warning('message', [` with the array trailing. Pint enforces this only when arguments already sit on separate lines; the trailing-array case is yours to catch.
 - Assign inside the guard, not on the line above: `if (is_null($id = $model->foo))`, not `$id = $model->foo;` then `if ($id === null)`. Applies to any assign-then-test pair.
 
 - Variables and properties are camelCase. Two exceptions:
