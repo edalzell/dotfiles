@@ -15,6 +15,7 @@
 ## Models
 - Match the model to the job, cheapest that will do it. Ladder: haiku → sonnet → opus.
 - For subagents, set the `model` param deliberately rather than inheriting by default. Mechanical work (renames, greps, file sweeps, running a known command) goes to haiku; normal implementation to sonnet; genuinely hard design, debugging, or multi-file reasoning to opus.
+- Whenever you route work to a subagent, its prompt must tell it to read and follow the `caveman` skill (`~/.dotfiles/agents/skills/caveman`, linked into `~/.agents` and `~/.claude/skills`). Skills don't carry into a subagent, so one that isn't named in the prompt won't apply, and the whole reply comes back into my context uncompressed.
 - Escalate in steps, not straight to the top, and **tell me whenever you escalate** — say what you moved up to and why. Downgrading needs no announcement.
 - You can't change the model for the main conversation yourself. If the work in front of us clearly warrants a different one, say so and let me switch with `/model` — don't just push on at the wrong level.
 
@@ -24,21 +25,24 @@
 - Avoid adding docblocks unless specifically asked.
 - Don't add comments unless the code itself isn't clear without them.
 - Single line methods are useful if they make a fluent chain more readable.
+- A fluent chain stays on one line while it fits in about 100 characters. Past that, split it one call per line, each `->` starting a new line under the first. Pint only indents a chain that is already split, so the split is yours to do; never split a chain that fits.
 - If any argument of a call spans lines, put every argument on its own line — `Log::warning(\n    'message',\n    [...],\n);`, never `Log::warning('message', [` with the array trailing. Pint enforces this only when arguments already sit on separate lines; the trailing-array case is yours to catch.
 - Assign inside the guard, not on the line above: `if (is_null($id = $model->foo))`, not `$id = $model->foo;` then `if ($id === null)`. Applies to any assign-then-test pair.
+- Null checks are `is_null($x)` / `! is_null($x)`, never `=== null` / `!== null`. Empty-array checks are `empty($x)` / `! empty($x)`, not `=== []` or `count() === 0`. Keep `=== ''` for strings: `empty('0')` is true, so `empty()` on a string value is a bug unless `'0'` genuinely means nothing.
 
 - Variables and properties are camelCase. Two exceptions:
   - Eloquent model properties/attributes are snake_case, matching their DB columns.
   - Where a framework or library genuinely can't work with camelCase, use whatever it requires. "Surrounding code already uses snake_case" is not a reason — only an actual technical constraint is.
   - Applies to new code only. Don't rename existing code to match unless it's already in scope for the change at hand.
 - Don't add unit tests for local presentational changes, like renaming a label in a specific form, or reordering table columns.
-- Class properties and methods are grouped by visibility — public, then protected, then private — and alphabetical within each group.
+- Class properties and methods are grouped by visibility — public, then protected, then private — and alphabetical within each group. Constants come first, before any property, whatever their visibility.
   - Exception: a constructor-like lifecycle method (`__construct`, Livewire's `mount`, etc.) goes first in its visibility group, before the alphabetical run — it's where the object is set up, and readers expect to find it first.
   - Named arguments at a call site go in the same alphabetical order as the parameters they fill.
   - Livewire `#[Computed]` methods read as properties but are declared as methods, so they sit **after** the ordinary methods in their visibility group, alphabetical among themselves.
   - Applies to new code only. Don't reorder existing members to match unless the file is already in scope for the change at hand.
 
 ## Laravel
+- Route names follow Laravel's resource convention: `resource.index|create|store|show|edit|update|destroy`, nested resources as `parent.child.action` (`yards.bookings.create`), audience areas as a prefix (`host.bookings.index`, `admin.users.index`). Name the resource after the URL segment (`/yards` → `yards.index`) even when the model is called something else, give every route a name, and use a bare verb (`payouts.refresh`) only when no CRUD word fits.
 - No `down()` methods in migrations. Forward-only — rollbacks aren't used, and a `down()` nobody runs is untested code that lies about being reversible. `migrate:fresh` and `RefreshDatabase` both wipe rather than roll back, so nothing depends on them.
 - Dates are immutable. Set `Date::use(CarbonImmutable::class)` once at the app's root so `now()` and every `datetime` model cast return `CarbonImmutable` — no need for the separate `immutable_datetime` cast. Type-hint and document `CarbonImmutable`, not `Carbon`.
 - Prefer Laravel's collection methods over `foreach`. Use `foreach` only when it's genuinely clearer or meaningfully faster — a trivial two-or-three-line loop is fine, but anything that shapes data should be a pipeline.
@@ -52,6 +56,7 @@
 - Bash tool calls are non-interactive shells that never source `~/.zshrc`, so nvm isn't auto-loaded and shell state doesn't persist between calls anyway. Prefix any `node`/`npm`/`npx`/`yarn`/`pnpm` command with `with-node` (a wrapper in `~/.local/bin`, already on `PATH`) — e.g. `with-node npx playwright install chromium`.
 
 ## Playwright / Chromium
+- Verify behaviour on local sites (`*.test`, `localhost`) with a Playwright script run through Bash, not the built-in browser pane or Claude in Chrome — one call, no per-site prompts, repeatable. Use a browser pane only to explore unknown UI, judge visuals, or when I want to watch.
 - Playwright is installed **globally** for the active nvm Node (`with-node npm list -g playwright`), not necessarily in each project. From a project that doesn't depend on it, require via `NODE_PATH="$(with-node npm root -g)" with-node node …`.
 - Prefer the system Chromium app at `/Applications/Chromium.app/Contents/MacOS/Chromium` — pass it to Playwright as `executablePath` (Playwright's own browser builds also live under `~/Library/Caches/ms-playwright` if needed).
 - Don't waste time rediscovering these paths; if either is missing, ask to (re)install rather than inventing an alternate setup.
@@ -69,6 +74,8 @@
 - Commit, push and open PRs as the work lands — no need to ask each time. That makes the two rules below the only thing keeping history reviewable, so hold to them.
   - Keep the commits reviewable — separate logical changes into separate commits, and don't fold an unrelated fix into a feature commit.
   - Commit each logical unit as it lands, not once several have piled up. Once a later change moves or renames an earlier one's files, git only ever sees the final paths and the earlier work can no longer be staged on its own.
+- Always open PRs as drafts (`gh pr create --draft`). Marking one ready for review is Erin's.
+- Never merge a PR, and never enable auto-merge. Opening it is where the work stops — merging is Erin's, even when it's a PR you opened, CI is green, or a later step needs it landed (a release tag that can only be cut from `main`, a dependent pin). Say what's blocked and wait.
 - Don't re-run tests, linters or static analysis when the only edits were docs, comments or docblocks — they can't fail on prose. Run them when behaviour, signatures, imports or config could have changed, and fold any docblock tweaks into the run the code change already needs.
 - When adding or editing a Cursor project rule under `.cursor/rules/`, sync the substance into `~/.config/ai/instructions.md` in the same turn (Claude/Codex symlink there). Never create that file if missing — stop and ask.
 
@@ -97,6 +104,7 @@
 - PR descriptions: see the general "PR descriptions" guidance above. Reference the driving issue with `Closes #123`.
 - Git remotes: `fork` → `edalzell/cms` is the only push target for feature branches; `upstream` → `statamic/cms` is fetch only. Never push branches or tags to `statamic/cms`/`upstream`, including from cloud agents — exception only when the user explicitly asks to delete a branch pushed there by mistake.
 - Push with `git push -u fork HEAD`, then open the PR as `edalzell:<branch>` → `statamic/cms:<base>` (usually `6.x`). If the environment's `origin` is `statamic/cms`, don't push there — add/use `fork` → `edalzell/cms` instead.
+- A sandbox site already exists at `~/Sites/cms`. Use it to verify changes in a real app instead of scaffolding a new one.
 
 ## TransformStudios packages (any transformstudios/* repo)
 - Branch names drive automatic PR labelling, so the prefix matters: `fix/details-here` for bug fixes, `feature/new-thing` for new features, `chore/details-here` for dependency updates and minor refactors that aren't a fix or a feature.
@@ -105,6 +113,5 @@
 ## Prime (transformstudios/prime repo)
 - Dev repo lives at `/Users/erin/Development/prime`. Work on ordinary branches there (fetch/`main` current first).
 - Symlink that checkout into the consuming project (e.g. `vendor/transformstudios/prime`) when the change needs live review in a real site.
-- For agent workflow details (workspace sandbox gate, Livewire map, draft PR steps), read and follow the `prime-dev` skill (`~/.dotfiles/agents/skills/prime-dev`, linked into `~/.agents` and `~/.claude/skills`).
 - If the Cursor workspace is **not** the Prime repo: tell yourself up front "Prime is outside the workspace — use Shell with all for every write"; don't background write-capable subagents until that permission card is approved.
 - When the fix is ready for review: push the branch and open a **draft PR** (always draft) with a concise summary — what the issue was and what changed (see the general "PR descriptions" guidance above). Reference the driving issue with `References #123`, not `Closes` — the issue usually lives in the consuming site's repo, not Prime's, so merging the PR shouldn't auto-close it.
