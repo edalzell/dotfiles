@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""
+House-style lint: greps the ADDED lines of a diff for the mechanical patterns.
+
+    lint                 working tree (and untracked files) against the merge-base with main
+    lint <base>          working tree against <base>
+    lint <base> <head>   <head> against <base>
+
+FAIL lines are always wrong and exit 1. note lines are usually wrong: look, then decide.
+"""
+
+import fnmatch
+import re
+import subprocess
+import sys
+
+PHP = ('*.php',)
+PLAIN_PHP = ('*.php', '!*.blade.php')
+BLADE = ('*.blade.php',)
+ROUTES = ('routes/*.php', '*/routes/*.php')
+SEEDERS = ('*Seeder.php',)
+TESTS = ('*Test.php', 'tests/*', '*/tests/*')
+NOT_TESTS = ('*.php', '!*Test.php', '!tests/*', '!*/tests/*')
+
+ROUTE_VERBS = r'Route::(?:get|post|put|patch|delete|any|match)\('
+CLOSURE = r'(?:static\s+)?fn\s*\((?:[\w\\?|]+\s+)?\$(\w+)\)(?::\s*[\w\\?|]+)?\s*=>\s*'
+COLLECTION = r'(?:each|map|filter|reject|sum|sortBy|sortByDesc|flatMap|every|some|contains|first|last|partition|groupBy|keyBy|unique|max|min|avg|pluck)'
+
+MEMBER = re.compile(r'\s*(?:(?:final|abstract|static)\s+)*(public|protected|private)\s+(?:static\s+)?function\s+(\w+)')
+VISIBILITY = ['public', 'protected', 'private']
+LIFECYCLE = {'__construct', 'mount', 'boot', 'booted', 'register'}
+
+RULES = [
+    # id, level, globs, pattern, message
+    ('P1', 'FAIL', PLAIN_PHP, r'[!=]==\s*null\b|\bnull\s*[!=]==', 'is_null() / ! is_null(), assigned inside the guard'),
+    ('P1', 'FAIL', PLAIN_PHP, r'[!=]==\s*\[\]|\[\]\s*[!=]==', 'empty() / ! empty(); filled() / blank() for user input'),
+    ('P1', 'note', PLAIN_PHP, r'count\([^()]*\)\s*===\s*0\b', 'empty() or ->isEmpty()'),
+    ('E2', 'FAIL', PHP, r'function scope[A-Z]\w*\(', '#[Scope] on a protected method returning void'),
+    ('C1', 'FAIL', PHP, r'->(?:isBefore|isAfter|isSameOrBefore|isSameOrAfter|greaterThan|greaterThanOrEqualTo|lessThan|lessThanOrEqualTo|equalTo|notEqualTo)\(', 'short Carbon comparison: gt gte lt lte eq ne'),
+    ('C1', 'note', PHP, r'now\(\)\s*(?:<=?|>=?)\s|\s(?:<=?|>=?)\s*now\(\)', 'compare with ->lt() / ->gte(), not an operator'),
+    ('C1', 'note', PHP, r"->format\([^()]*\)\s*[!=]==|[!=]==\s*\$[\w>-]+->format\(", 'compare the Carbons with ->eq(), not their formatted strings'),
+    ('C4', 'note', PHP, r"%\s*12\b|'[ap]m'", "let Carbon format it: ->format('ga')"),
+    ('C3', 'FAIL', PHP, r'\bCarbonInterface\b', 'type-hint CarbonImmutable'),
+    ('B1', 'FAIL', BLADE, r'@php\b', 'no @php in a view: #[Computed], accessor or component class'),
+    ('B2', 'FAIL', BLADE, r'(?<![:\w-])class="[^"]*\{\{[^}]*[^?]\?[^?:>][^}]*:[^}]*\}\}', '@class([...]) for conditional classes'),
+    ('B6', 'note', BLADE, r':([\w-]+)="\$\1"', ':$var shorthand'),
+    ('S5', 'FAIL', ROUTES, ROUTE_VERBS + r'[^;]*?(?:\bfunction\s*\(|\bfn\s*\()', 'no closures in routes: invokable class, Route::view or Route::redirect'),
+    ('S6', 'FAIL', PHP, r'app\(\s*\\?[\w\\]+::class\s*\)->handle\(', 'Action::run()'),
+    ('P2', 'FAIL', PHP, r'\((?:int|string|bool|float|array)\)\s*config\(', 'config()->integer() / ->string() / ->boolean() / ->array()'),
+    ('P2', 'note', PHP, r'Str::\w+\([^;]*Str::\w+\(', 'fluent str() chain'),
+    ('E4', 'FAIL', PHP, r"->where\(\s*'id'\s*,\s*'(?:!=|<>)'", 'whereKeyNot()'),
+    ('E4', 'FAIL', PHP, r'::query\(\)->whereKey\([^()]*\)->lockForUpdate\(\)->first(?:OrFail)?\(\)', 'Model::lockForUpdate()->find() / findOrFail()'),
+    ('E4', 'note', PHP, r'select\(DB::raw\(', 'whereExists / has instead of a raw select'),
+    ('E6', 'note', SEEDERS, r'\b(?:firstOrCreate|updateOrCreate|syncWithoutDetaching)\(', 'plain factory calls with ->for() / ->hasAttached()'),
+    ('E9', 'note', PHP, r'function mount\(int \$', 'route model binding: type-hint the model'),
+    ('M1', 'FAIL', PHP, r'/\*\*\s+[^@*\s][^*]*\*/', 'no one-line prose docblock: delete it, or make it a // why'),
+    ('K1', 'note', PHP, r'->' + COLLECTION + r'\(\s*' + CLOSURE + r'\$\1(?:->\w+(?:\([^()]*\))?)+\s*\)', "higher-order message or key name: ->each->method(), ->sortBy('key')"),
+    ('K2', 'note', PLAIN_PHP, r'\barray_(?:filter|map|values|keys|merge|unique|column|reduce|walk|search)\(', 'collection pipeline (fine where PHPStan needs a list<T>)'),
+    ('K2', 'note', NOT_TESTS, r'^\s*foreach\s*\(', 'pipeline, unless state threads between iterations'),
+    ('K2', 'note', PHP, r'->reduce\(', 'a foreach with locals if the accumulator is a keyed array'),
+    ('K3', 'note', PHP, r'\busort\(', "sortBy('key')"),
+    ('S2', 'note', NOT_TESTS, r'@return\s+array\{|@param\s+array\{', 'an array with known keys is a small readonly object'),
+    ('L3', 'note', NOT_TESTS, r'catch\s*\(\s*\\?(?:[\w\\]+\\)?ValidationException\b', 'validate up front with rules instead of catching'),
+    ('T7', 'note', TESTS, r'^\s*try\s*\{', "expect(fn () => …)->toThrow(Class, 'message')"),
+]
+
+
+def git(*args):
+    return subprocess.run(['git', '-c', 'core.quotePath=false', *args], capture_output=True, text=True, errors='replace')
+
+
+def matches(path, globs):
+    wanted = [g for g in globs if not g.startswith('!')]
+    barred = [g[1:] for g in globs if g.startswith('!')]
+
+    return any(fnmatch.fnmatch(path, g) for g in wanted) and not any(fnmatch.fnmatch(path, g) for g in barred)
+
+
+def default_base():
+    for ref in ('origin/main', 'main', 'origin/master', 'master'):
+        found = git('merge-base', 'HEAD', ref)
+        if found.returncode == 0:
+            return found.stdout.strip()
+
+    sys.exit('lint: no main or master to diff against; pass a base ref')
+
+
+def added_lines(base, head):
+    diff = git('diff', '-U0', '--no-color', '--diff-filter=AM', base, *([head] if head else []), '--', '*.php')
+    if diff.returncode != 0:
+        sys.exit(f'lint: {diff.stderr.strip()}')
+
+    path, number = None, 0
+    for line in diff.stdout.splitlines():
+        if line.startswith('+++ '):
+            path = line[6:] if line.startswith('+++ b/') else None
+        elif line.startswith('@@'):
+            number = int(re.search(r'\+(\d+)', line).group(1))
+        elif line.startswith('+') and path:
+            yield path, number, line[1:]
+            number += 1
+
+    if head:
+        return
+
+    for path in git('ls-files', '--others', '--exclude-standard', '--', '*.php').stdout.splitlines():
+        with open(path, errors='replace') as file:
+            for number, line in enumerate(file, 1):
+                yield path, number, line.rstrip('\n')
+
+
+def misplaced_member(source):
+    members, computed = [], False
+    for number, line in enumerate(source.splitlines(), 1):
+        if re.match(r'\s*#\[', line):
+            computed = computed or 'Computed' in line
+            continue
+
+        if found := MEMBER.match(line):
+            rank = (VISIBILITY.index(found.group(1)), 0 if found.group(2) in LIFECYCLE else 2 if computed else 1)
+            members.append((rank, found.group(2).lower(), found.group(2), number))
+
+        computed = False
+
+    for (rank, key, _, _), (nextRank, nextKey, name, number) in zip(members, members[1:]):
+        if (nextRank, nextKey) < (rank, key):
+            return name, number
+
+    return None
+
+
+def main(argv):
+    if argv and argv[0] in ('-h', '--help'):
+        print(__doc__.strip())
+        return 0
+
+    base = argv[0] if argv else default_base()
+    head = argv[1] if len(argv) > 1 else None
+    compiled = [(rule, level, globs, re.compile(pattern), message) for rule, level, globs, pattern, message in RULES]
+    failed = noted = 0
+    declaring = set()
+
+    for path, number, line in added_lines(base, head):
+        if matches(path, NOT_TESTS) and not matches(path, BLADE):
+            declaring.add(path)
+
+        for rule, level, globs, pattern, message in compiled:
+            if not matches(path, globs) or not pattern.search(line):
+                continue
+
+            failed += level == 'FAIL'
+            noted += level == 'note'
+            print(f'{level}  {path}:{number}  {rule}  {message}\n      {line.strip()[:140]}')
+
+    for path in sorted(declaring):
+        source = git('show', f'{head}:{path}').stdout if head else open(path, errors='replace').read()
+        if found := misplaced_member(source):
+            noted += 1
+            print(f'note  {path}:{found[1]}  N5  {found[0]}() is out of order: visibility, then lifecycle, alphabetical, #[Computed] last')
+
+    print(f'house-style lint: {failed} to fix, {noted} to look at')
+
+    return 1 if failed else 0
+
+
+sys.exit(main(sys.argv[1:]))

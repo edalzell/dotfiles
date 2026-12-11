@@ -41,6 +41,12 @@
   - Livewire `#[Computed]` methods read as properties but are declared as methods, so they sit **after** the ordinary methods in their visibility group, alphabetical among themselves.
   - Applies to new code only. Don't reorder existing members to match unless the file is already in scope for the change at hand.
 
+## House style
+- Before writing or reviewing PHP, Blade or Livewire code, read the `house-style` skill (`~/.dotfiles/agents/skills/house-style`, linked into `~/.agents` and `~/.claude/skills`) and the reference for each area being touched. It is the catalog of fixes I ask for in review; the rules below in Code, Laravel and Testing are the always-on subset.
+- A subagent prompt that asks for PHP or Blade must name the skill, same as `caveman` — skills don't carry into a subagent.
+- Before opening a PR that touches PHP or Blade: run the skill's `scripts/lint` and fix every `FAIL`, then dispatch a sonnet subagent with the skill's `reviewer.md` as its brief and fix what it finds. Writing the rules down did not stop the repeats; these two checks are what does.
+- When I correct style again, add the before → after to the skill's matching reference in the same turn, and a lint rule if a grep can catch it.
+
 ## Laravel
 - Route names follow Laravel's resource convention: `resource.index|create|store|show|edit|update|destroy`, nested resources as `parent.child.action` (`yards.bookings.create`), audience areas as a prefix (`host.bookings.index`, `admin.users.index`). Name the resource after the URL segment (`/yards` → `yards.index`) even when the model is called something else, give every route a name, and use a bare verb (`payouts.refresh`) only when no CRUD word fits.
 - No `down()` methods in migrations. Forward-only — rollbacks aren't used, and a `down()` nobody runs is untested code that lies about being reversible. `migrate:fresh` and `RefreshDatabase` both wipe rather than roll back, so nothing depends on them.
