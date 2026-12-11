@@ -1,5 +1,9 @@
 {
-  "attribution": false,
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
   "permissions": {
     "allow": [
       "Bash([:*)",
@@ -152,5 +156,6 @@
       "**Trusted repo**: /Users/erin/Sites/bryceresort, remote origin github.com/bryce-resort/bryceresort.com",
       "**Org-specific CLIs**: None configured beyond general Laravel/PHP tooling (php, artisan, composer) seen in this project's usage"
     ]
-  }
+  },
+  "switchModelsOnFlag": true
 }
