@@ -10,7 +10,7 @@ gro() { git rebase --onto main "$1" "$2" && git push --force-with-lease; }
 alias art="herd php artisan"
 alias acc="art cache:clear"
 alias avp="art vendor:publish"
-alias laravel="cpx laravel/cli"
+alias laravel="cpx laravel/installer"
 alias mfs="art migrate:fresh --seed"
 alias rl="art route:list --except-path=cp"
 alias stan="./vendor/bin/phpstan analyse"
