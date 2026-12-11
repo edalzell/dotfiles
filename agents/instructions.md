@@ -23,6 +23,7 @@
 - Don't write code for future phases or features. Build what the current step needs and nothing more — plans change, and speculative helpers become dead code that still has to be read, tested and maintained.
 - Make sure newly created files have a trailing newline.
 - Avoid adding docblocks unless specifically asked.
+- A prose docblock is never one line (`/** text */`). Open, text on its own line(s), close: three lines minimum. Pure `@var`/`@param`/`@return` annotations may stay on one line.
 - Don't add comments unless the code itself isn't clear without them.
 - Single line methods are useful if they make a fluent chain more readable.
 - A fluent chain stays on one line while it fits in about 100 characters. Past that, split it one call per line, each `->` starting a new line under the first. Pint only indents a chain that is already split, so the split is yours to do; never split a chain that fits.
@@ -82,6 +83,7 @@
   - Commit each logical unit as it lands, not once several have piled up. Once a later change moves or renames an earlier one's files, git only ever sees the final paths and the earlier work can no longer be staged on its own.
 - Always open PRs as drafts (`gh pr create --draft`). Marking one ready for review is Erin's.
 - Never merge a PR, and never enable auto-merge. Opening it is where the work stops — merging is Erin's, even when it's a PR you opened, CI is green, or a later step needs it landed (a release tag that can only be cut from `main`, a dependent pin). Say what's blocked and wait.
+- Never cut a release, in any repo: no tags, no `gh release create`, no publishing a draft, no `workflow_dispatch` of a release workflow. When a step needs a new tag or published release (a pinned config, a dependent bump), say what is blocked on it and wait — never phrase it as something you will do.
 - Don't re-run tests, linters or static analysis when the only edits were docs, comments or docblocks — they can't fail on prose. Run them when behaviour, signatures, imports or config could have changed, and fold any docblock tweaks into the run the code change already needs.
 - When adding or editing a Cursor project rule under `.cursor/rules/`, sync the substance into `~/.config/ai/instructions.md` in the same turn (Claude/Codex symlink there). Never create that file if missing — stop and ask.
 
